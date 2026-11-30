@@ -49,6 +49,40 @@ export function ApprovalsPage() {
     {review && <Modal title="Revisar solicitud" onClose={() => setReview(null)}><div className="review-content"><Badge tone="amber">{review.status}</Badge><Title as="h2">{review.name}</Title><p>{review.description}</p><div className="review-grid"><strong>{review.date} · {review.time}</strong><strong>{review.venue}</strong><strong>{review.capacity} cupos</strong><strong>{review.category}</strong></div><p>{review.requirements} · Asistencia mínima: {review.minimumAttendance}%</p><Textarea label="Observaciones (obligatorias al rechazar)" rows={3} value={notes} onChange={e => setNotes(e.target.value)} /><div className="modal-actions"><Button variant="danger" onClick={() => { if (run({ type: "review", id: review.id, approve: false, observations: notes }, "Evento rechazado con observaciones.")) setReview(null); }}>Rechazar</Button><Button onClick={() => { if (run({ type: "review", id: review.id, approve: true, observations: notes }, "Evento aprobado y publicado.")) setReview(null); }}>Aprobar y publicar</Button></div></div></Modal>}
   </>;
 }
+type Html5QrcodeScanner = {
+  start: (camera: { facingMode: string }, config: { fps: number; qrbox: { width: number; height: number }; aspectRatio?: number }, onSuccess: (decodedText: string) => void, onError?: (message: string) => void) => Promise<void>;
+  stop: () => Promise<void>;
+  clear: () => void | Promise<void>;
+  scanFile: (file: File, showImage?: boolean) => Promise<string>;
+};
+type Html5QrcodeConstructor = new (elementId: string, config?: { verbose?: boolean }) => Html5QrcodeScanner;
+
+function loadQrLibrary(): Promise<Html5QrcodeConstructor> {
+  return new Promise((resolve, reject) => {
+    const existing = (window as Window & { Html5Qrcode?: Html5QrcodeConstructor }).Html5Qrcode;
+    if (existing) { resolve(existing); return; }
+    const current = document.querySelector<HTMLScriptElement>('script[data-eventudea-qr="true"]');
+    if (current) {
+      current.addEventListener("load", () => {
+        const loaded = (window as Window & { Html5Qrcode?: Html5QrcodeConstructor }).Html5Qrcode;
+        loaded ? resolve(loaded) : reject(new Error("No se pudo cargar el lector QR."));
+      }, { once: true });
+      current.addEventListener("error", () => reject(new Error("No se pudo descargar el lector QR. Comprueba tu conexión.")), { once: true });
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = "https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js";
+    script.async = true;
+    script.dataset.eventudeaQr = "true";
+    script.onload = () => {
+      const loaded = (window as Window & { Html5Qrcode?: Html5QrcodeConstructor }).Html5Qrcode;
+      loaded ? resolve(loaded) : reject(new Error("El lector QR no respondió correctamente."));
+    };
+    script.onerror = () => reject(new Error("No se pudo descargar el lector QR. Comprueba tu conexión."));
+    document.head.appendChild(script);
+  });
+}
+
 export function AttendancePage() {
   const { db, user, run } = useApp();
   const [code, setCode] = useState("");
@@ -56,91 +90,98 @@ export function AttendancePage() {
   const [result, setResult] = useState("");
   const [cameraError, setCameraError] = useState("");
   const [cameraActive, setCameraActive] = useState(false);
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const scanActiveRef = useRef(false);
+  const [fileBusy, setFileBusy] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const scannerRef = useRef<Html5QrcodeScanner | null>(null);
 
-  const stopCamera = () => {
-    scanActiveRef.current = false;
-    streamRef.current?.getTracks().forEach(track => track.stop());
-    streamRef.current = null;
-    if (videoRef.current) videoRef.current.srcObject = null;
+  const clearScanner = async () => {
+    const scanner = scannerRef.current;
+    scannerRef.current = null;
     setCameraActive(false);
+    if (!scanner) return;
+    try { await scanner.stop(); } catch { /* El escáner puede no haberse iniciado. */ }
+    try { await scanner.clear(); } catch { /* El contenedor se limpia al volver a renderizar. */ }
   };
 
   useEffect(() => () => {
-    scanActiveRef.current = false;
-    streamRef.current?.getTracks().forEach(track => track.stop());
+    const scanner = scannerRef.current;
+    scannerRef.current = null;
+    if (scanner) {
+      void scanner.stop().catch(() => undefined).then(() => scanner.clear());
+    }
   }, []);
 
   const startCamera = async () => {
     setCameraError("");
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setCameraError("Este navegador no permite acceder a la cámara. Abre EventUdeA en Chrome para Android usando HTTPS.");
-      return;
-    }
-    const BarcodeDetectorApi = (window as Window & { BarcodeDetector?: new (options?: { formats: string[] }) => { detect: (source: CanvasImageSource) => Promise<Array<{ rawValue: string }>> } }).BarcodeDetector;
-    if (!BarcodeDetectorApi) {
-      setCameraError("El lector QR integrado no está disponible en este navegador. Actualiza Chrome para Android e inténtalo de nuevo.");
-      return;
-    }
+    await clearScanner();
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" } } });
-      streamRef.current = stream;
-      // The video element stays mounted (hidden while idle), so its ref is ready.
-      if (!videoRef.current) {
-        stream.getTracks().forEach(track => track.stop());
-        streamRef.current = null;
-        setCameraError("No se encontró el visor de cámara. Recarga la página e inténtalo de nuevo.");
-        return;
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new Error("Tu navegador no permite usar la cámara. Abre EventUdeA en Chrome para Android y usa la dirección segura https://.");
       }
-      videoRef.current.srcObject = stream;
+      const Html5Qrcode = await loadQrLibrary();
+      const scanner = new Html5Qrcode("eventudea-qr-reader", { verbose: false });
+      scannerRef.current = scanner;
+      await scanner.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 230, height: 230 }, aspectRatio: 1 },
+        (decodedText) => {
+          setCode(decodedText.trim());
+          setResult("Código QR leído. Verifica el porcentaje y pulsa «Validar y registrar asistencia».");
+          void clearScanner();
+        },
+        () => undefined
+      );
       setCameraActive(true);
-      await videoRef.current.play();
-      const detector = new BarcodeDetectorApi({ formats: ["qr_code"] });
-      scanActiveRef.current = true;
-      const scan = async () => {
-        if (!scanActiveRef.current || !videoRef.current) return;
-        try {
-          if (videoRef.current.readyState >= 2) {
-            const codes = await detector.detect(videoRef.current);
-            const value = codes[0]?.rawValue?.trim();
-            if (value) {
-              setCode(value);
-              setResult("Código QR leído. Verifica el porcentaje y pulsa «Validar y registrar asistencia».");
-              stopCamera();
-              return;
-            }
-          }
-        } catch {
-          setCameraError("No fue posible leer el QR. Ajusta la distancia y vuelve a intentarlo.");
-        }
-        if (scanActiveRef.current) requestAnimationFrame(scan);
-      };
-      requestAnimationFrame(scan);
     } catch (error) {
-      stopCamera();
-      const err = error as DOMException;
-      setCameraError(err.name === "NotAllowedError" ? "Debes permitir el acceso a la cámara para escanear el QR." : "No se pudo iniciar la cámara. Comprueba que otra aplicación no la esté usando.");
+      await clearScanner();
+      const message = error instanceof Error ? error.message : "No fue posible iniciar la cámara.";
+      setCameraError(message.includes("NotAllowedError") || message.toLowerCase().includes("permission")
+        ? "Debes permitir el acceso a la cámara en Chrome para escanear el QR."
+        : message);
     }
   };
 
-  return <><PageHeader eyebrow="Control de acceso" title="Validar código QR" description="Escanea con la cámara del celular o introduce el código manualmente. La validación comprueba la inscripción y la propiedad del evento." />
+  const readImage = async (file?: File) => {
+    if (!file) return;
+    setCameraError("");
+    setResult("");
+    setFileBusy(true);
+    await clearScanner();
+    try {
+      const Html5Qrcode = await loadQrLibrary();
+      const scanner = new Html5Qrcode("eventudea-qr-reader", { verbose: false });
+      scannerRef.current = scanner;
+      const decodedText = await scanner.scanFile(file, true);
+      setCode(decodedText.trim());
+      setResult("Código QR leído desde la imagen. Verifica el porcentaje y pulsa «Validar y registrar asistencia».");
+    } catch {
+      setCameraError("No encontramos un código QR legible en esa imagen. Prueba con una foto más nítida y completa.");
+    } finally {
+      await clearScanner();
+      setFileBusy(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  };
+
+  return <><PageHeader eyebrow="Control de acceso" title="Validar código QR" description="Escanea el código con la cámara, selecciona una imagen o ingrésalo manualmente. La validación comprueba la inscripción y la propiedad del evento." />
     <div className="qr-layout"><Card className="scanner">
-      <div className="scanner-frame">
-        <video ref={videoRef} playsInline muted autoPlay aria-label="Vista en vivo de la cámara trasera para escanear el código QR" style={{ display: cameraActive ? "block" : "none", position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", borderRadius: "1rem", zIndex: 1, background: "#111" }} />
-        {!cameraActive && <><QrCode size={120} /><span /><span /><span /><span /></>}
-        {cameraActive && <div aria-hidden="true" style={{ position: "absolute", inset: "12%", zIndex: 2, pointerEvents: "none", border: "3px solid #22a06b", borderRadius: "1rem", boxShadow: "0 0 0 999px rgba(0,0,0,.12)" }}><div style={{ position: "absolute", left: 0, right: 0, top: "50%", height: "2px", background: "#ef4444" }} /></div>}
+      <div id="eventudea-qr-reader" className="scanner-frame" style={{ width: "min(100%, 22rem)", minHeight: "18rem", height: "auto", aspectRatio: "1 / 1", overflow: "hidden", background: "#101a15", border: cameraActive ? "0" : undefined, color: cameraActive ? "white" : undefined }}>
+        {!cameraActive && !fileBusy && <><QrCode size={112} /><span /><span /><span /><span /></>}
+        {fileBusy && <p style={{ color: "white" }}>Leyendo imagen…</p>}
       </div>
       <Title as="h2">Registra la asistencia</Title>
-      <p>En Android, abre la cámara desde aquí y apunta al código QR del asistente. También puedes pegar el código manualmente.</p>
+      <p>Elige la opción que te resulte más cómoda. La cámara utiliza la cámara trasera del celular cuando está disponible.</p>
       <div className="grid gap-2 sm:grid-cols-2">
-        {!cameraActive ? <Button type="button" onClick={startCamera}><QrCode size={18} />Escanear con cámara</Button> : <Button type="button" variant="secondary" onClick={stopCamera}>Detener cámara</Button>}
-        <Button type="button" variant="secondary" onClick={() => { stopCamera(); setCode(""); setCameraError(""); }}>Limpiar código</Button>
+        {!cameraActive
+          ? <Button type="button" onClick={startCamera}><QrCode size={18} />Escanear con cámara</Button>
+          : <Button type="button" variant="secondary" onClick={() => void clearScanner()}>Detener cámara</Button>}
+        <Button type="button" variant="secondary" onClick={() => fileRef.current?.click()} disabled={fileBusy}><Upload size={18} />Subir imagen del QR</Button>
+        <input ref={fileRef} type="file" accept="image/*" capture="environment" style={{ display: "none" }} onChange={e => void readImage(e.target.files?.[0])} />
+        <Button type="button" variant="ghost" onClick={() => { void clearScanner(); setCode(""); setCameraError(""); setResult(""); }}>Limpiar código</Button>
       </div>
       {cameraError && <p className="text-sm" role="alert">{cameraError}</p>}
       <form className="grid gap-4 text-left" onSubmit={e => { e.preventDefault(); const reg = db!.registrations.find(r => r.code === code.trim()); if (run({ type: "attendance", code, percent }, "Asistencia registrada correctamente.")) { setResult(`${db!.users.find(u => u.id === reg?.userId)?.name} · Asistencia: ${percent}%`); setCode(""); } else setResult("No se registró la asistencia. Consulta el mensaje de validación."); }}>
-        <Input label="Contenido del QR" placeholder="EVT-…" value={code} onChange={e => setCode(e.target.value)} required />
+        <Input label="Contenido del QR (también puedes escribirlo)" placeholder="EVT-…" value={code} onChange={e => setCode(e.target.value)} required />
         <Input label="Porcentaje de asistencia verificado" type="number" min={0} max={100} value={percent} onChange={e => setPercent(Number(e.target.value))} required />
         <Button type="submit" disabled={!code.trim()}>Validar y registrar asistencia</Button>
       </form>
