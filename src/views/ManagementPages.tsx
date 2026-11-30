@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BarChart3, CalendarCheck, Check, Download, FileBadge, Plus, QrCode, Users } from "lucide-react";
+import { BarChart3, CalendarCheck, Check, Download, FileBadge, Plus, QrCode, Upload, Users } from "lucide-react";
 import { Badge, Button, Card, EmptyState, Input, Modal, Select, Textarea, Title } from "../components/ui";
 import { PageHeader } from "../components/PageHeader";
 import { useApp } from "../contexts/AppContext";
