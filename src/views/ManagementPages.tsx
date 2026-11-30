@@ -57,7 +57,7 @@ let jsQrLoader: Promise<JsQrDecoder> | null = null;
 function loadJsQr(): Promise<JsQrDecoder> {
   if (typeof window !== "undefined" && window.jsQR) return Promise.resolve(window.jsQR);
   if (!jsQrLoader) {
-    jsQrLoader = new Promise((resolve, reject) => {
+    jsQrLoader = new Promise<JsQrDecoder>((resolve, reject) => {
       const script = document.createElement("script");
       script.src = "https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js";
       script.async = true;
@@ -66,7 +66,7 @@ function loadJsQr(): Promise<JsQrDecoder> {
       document.head.appendChild(script);
     }).catch(error => { jsQrLoader = null; throw error; });
   }
-  return jsQrLoader;
+  return jsQrLoader!;
 }
 
 export function AttendancePage() {
