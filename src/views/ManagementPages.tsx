@@ -87,15 +87,20 @@ export function AttendancePage() {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" } } });
       streamRef.current = stream;
+      // Render the video element before trying to access its ref.
+      setCameraActive(true);
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
       if (!videoRef.current) {
         stream.getTracks().forEach(track => track.stop());
+        streamRef.current = null;
+        setCameraActive(false);
+        setCameraError("No se pudo preparar la vista de la cámara. Vuelve a intentarlo.");
         return;
       }
       videoRef.current.srcObject = stream;
       await videoRef.current.play();
       const detector = new BarcodeDetectorApi({ formats: ["qr_code"] });
       scanActiveRef.current = true;
-      setCameraActive(true);
       const scan = async () => {
         if (!scanActiveRef.current || !videoRef.current) return;
         try {
