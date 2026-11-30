@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BarChart3, CalendarCheck, Check, Download, FileBadge, Plus, QrCode, Users } from "lucide-react";
 import { Badge, Button, Card, EmptyState, Input, Modal, Select, Textarea, Title } from "../components/ui";
 import { PageHeader } from "../components/PageHeader";
@@ -54,8 +54,90 @@ export function AttendancePage() {
   const [code, setCode] = useState("");
   const [percent, setPercent] = useState(100);
   const [result, setResult] = useState("");
-  return <><PageHeader eyebrow="Control de acceso" title="Validar código QR" description="Lee el QR con un lector y pega su contenido. La validación comprueba la inscripción y la propiedad del evento." />
-    <div className="qr-layout"><Card className="scanner"><div className="scanner-frame"><QrCode size={120} /><span /><span /><span /><span /></div><Title as="h2">Registra la asistencia</Title><p>Introduce el código individual del asistente. No se requiere acceso a cámara.</p><form className="grid gap-4 text-left" onSubmit={e => { e.preventDefault(); const reg = db!.registrations.find(r => r.code === code.trim()); if (run({ type: "attendance", code, percent }, "Asistencia registrada correctamente.")) { setResult(`${db!.users.find(u => u.id === reg?.userId)?.name} · Asistencia: ${percent}%`); setCode(""); } else setResult("No se registró la asistencia. Consulta el mensaje de validación."); }}><Input label="Contenido del QR" placeholder="EVT-…" value={code} onChange={e => setCode(e.target.value)} required /><Input label="Porcentaje de asistencia verificado" type="number" min={0} max={100} value={percent} onChange={e => setPercent(Number(e.target.value))} required /><Button type="submit">Validar y registrar asistencia</Button></form></Card>
+  const [cameraError, setCameraError] = useState("");
+  const [cameraActive, setCameraActive] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const scanActiveRef = useRef(false);
+
+  const stopCamera = () => {
+    scanActiveRef.current = false;
+    streamRef.current?.getTracks().forEach(track => track.stop());
+    streamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
+    setCameraActive(false);
+  };
+
+  useEffect(() => () => {
+    scanActiveRef.current = false;
+    streamRef.current?.getTracks().forEach(track => track.stop());
+  }, []);
+
+  const startCamera = async () => {
+    setCameraError("");
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraError("Este navegador no permite acceder a la cámara. Abre EventUdeA en Chrome para Android usando HTTPS.");
+      return;
+    }
+    const BarcodeDetectorApi = (window as Window & { BarcodeDetector?: new (options?: { formats: string[] }) => { detect: (source: CanvasImageSource) => Promise<Array<{ rawValue: string }>> } }).BarcodeDetector;
+    if (!BarcodeDetectorApi) {
+      setCameraError("El lector QR integrado no está disponible en este navegador. Actualiza Chrome para Android e inténtalo de nuevo.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" } } });
+      streamRef.current = stream;
+      if (!videoRef.current) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
+      videoRef.current.srcObject = stream;
+      await videoRef.current.play();
+      const detector = new BarcodeDetectorApi({ formats: ["qr_code"] });
+      scanActiveRef.current = true;
+      setCameraActive(true);
+      const scan = async () => {
+        if (!scanActiveRef.current || !videoRef.current) return;
+        try {
+          if (videoRef.current.readyState >= 2) {
+            const codes = await detector.detect(videoRef.current);
+            const value = codes[0]?.rawValue?.trim();
+            if (value) {
+              setCode(value);
+              setResult("Código QR leído. Verifica el porcentaje y pulsa «Validar y registrar asistencia».");
+              stopCamera();
+              return;
+            }
+          }
+        } catch {
+          setCameraError("No fue posible leer el QR. Ajusta la distancia y vuelve a intentarlo.");
+        }
+        if (scanActiveRef.current) requestAnimationFrame(scan);
+      };
+      requestAnimationFrame(scan);
+    } catch (error) {
+      stopCamera();
+      const err = error as DOMException;
+      setCameraError(err.name === "NotAllowedError" ? "Debes permitir el acceso a la cámara para escanear el QR." : "No se pudo iniciar la cámara. Comprueba que otra aplicación no la esté usando.");
+    }
+  };
+
+  return <><PageHeader eyebrow="Control de acceso" title="Validar código QR" description="Escanea con la cámara del celular o introduce el código manualmente. La validación comprueba la inscripción y la propiedad del evento." />
+    <div className="qr-layout"><Card className="scanner">
+      <div className="scanner-frame">{cameraActive ? <video ref={videoRef} className="h-full w-full rounded-xl object-cover" playsInline muted aria-label="Vista de la cámara para escanear el código QR" /> : <><QrCode size={120} /><span /><span /><span /><span /></>}</div>
+      <Title as="h2">Registra la asistencia</Title>
+      <p>En Android, abre la cámara desde aquí y apunta al código QR del asistente. También puedes pegar el código manualmente.</p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {!cameraActive ? <Button type="button" onClick={startCamera}><QrCode size={18} />Escanear con cámara</Button> : <Button type="button" variant="secondary" onClick={stopCamera}>Detener cámara</Button>}
+        <Button type="button" variant="secondary" onClick={() => { stopCamera(); setCode(""); setCameraError(""); }}>Limpiar código</Button>
+      </div>
+      {cameraError && <p className="text-sm" role="alert">{cameraError}</p>}
+      <form className="grid gap-4 text-left" onSubmit={e => { e.preventDefault(); const reg = db!.registrations.find(r => r.code === code.trim()); if (run({ type: "attendance", code, percent }, "Asistencia registrada correctamente.")) { setResult(`${db!.users.find(u => u.id === reg?.userId)?.name} · Asistencia: ${percent}%`); setCode(""); } else setResult("No se registró la asistencia. Consulta el mensaje de validación."); }}>
+        <Input label="Contenido del QR" placeholder="EVT-…" value={code} onChange={e => setCode(e.target.value)} required />
+        <Input label="Porcentaje de asistencia verificado" type="number" min={0} max={100} value={percent} onChange={e => setPercent(Number(e.target.value))} required />
+        <Button type="submit" disabled={!code.trim()}>Validar y registrar asistencia</Button>
+      </form>
+    </Card>
       <Card className="validation-result"><span className="eyebrow">Resultado de validación</span><div className="result-empty"><QrCode size={38} /><Title as="h2">{result ? "Resultado" : "Esperando un código"}</Title><p role="status">{result || "El resultado aparecerá aquí. Cada inscripción admite una única asistencia."}</p><p>Gestionas {db!.events.filter(e => e.ownerId === user!.id).length} eventos.</p></div></Card></div>
   </>;
 }
