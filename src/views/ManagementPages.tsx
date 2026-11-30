@@ -87,20 +87,18 @@ export function AttendancePage() {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" } } });
       streamRef.current = stream;
-      // Render the video element before trying to access its ref.
-      setCameraActive(true);
-      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      // The video element stays mounted (hidden while idle), so its ref is ready.
       if (!videoRef.current) {
         stream.getTracks().forEach(track => track.stop());
         streamRef.current = null;
-        setCameraActive(false);
-        setCameraError("No se pudo preparar la vista de la cámara. Vuelve a intentarlo.");
+        setCameraError("No se encontró el visor de cámara. Recarga la página e inténtalo de nuevo.");
         return;
       }
       videoRef.current.srcObject = stream;
       await videoRef.current.play();
       const detector = new BarcodeDetectorApi({ formats: ["qr_code"] });
       scanActiveRef.current = true;
+      setCameraActive(true);
       const scan = async () => {
         if (!scanActiveRef.current || !videoRef.current) return;
         try {
@@ -129,7 +127,11 @@ export function AttendancePage() {
 
   return <><PageHeader eyebrow="Control de acceso" title="Validar código QR" description="Escanea con la cámara del celular o introduce el código manualmente. La validación comprueba la inscripción y la propiedad del evento." />
     <div className="qr-layout"><Card className="scanner">
-      <div className="scanner-frame">{cameraActive ? <video ref={videoRef} className="h-full w-full rounded-xl object-cover" playsInline muted aria-label="Vista de la cámara para escanear el código QR" /> : <><QrCode size={120} /><span /><span /><span /><span /></>}</div>
+      <div className="scanner-frame">
+        <video ref={videoRef} className={cameraActive ? "h-full w-full rounded-xl object-cover" : "hidden"} playsInline muted autoPlay aria-label="Vista en vivo de la cámara trasera para escanear el código QR" />
+        {!cameraActive && <><QrCode size={120} /><span /><span /><span /><span /></>}
+        {cameraActive && <div className="absolute inset-0 pointer-events-none rounded-xl border-4 border-green-700/70"><span className="absolute left-1/2 top-1/2 h-0.5 w-4/5 -translate-x-1/2 bg-red-500/80" /></div>}
+      </div>
       <Title as="h2">Registra la asistencia</Title>
       <p>En Android, abre la cámara desde aquí y apunta al código QR del asistente. También puedes pegar el código manualmente.</p>
       <div className="grid gap-2 sm:grid-cols-2">
