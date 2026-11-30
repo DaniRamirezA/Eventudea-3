@@ -95,10 +95,10 @@ export function AttendancePage() {
         return;
       }
       videoRef.current.srcObject = stream;
+      setCameraActive(true);
       await videoRef.current.play();
       const detector = new BarcodeDetectorApi({ formats: ["qr_code"] });
       scanActiveRef.current = true;
-      setCameraActive(true);
       const scan = async () => {
         if (!scanActiveRef.current || !videoRef.current) return;
         try {
@@ -128,9 +128,9 @@ export function AttendancePage() {
   return <><PageHeader eyebrow="Control de acceso" title="Validar código QR" description="Escanea con la cámara del celular o introduce el código manualmente. La validación comprueba la inscripción y la propiedad del evento." />
     <div className="qr-layout"><Card className="scanner">
       <div className="scanner-frame">
-        <video ref={videoRef} className={cameraActive ? "h-full w-full rounded-xl object-cover" : "hidden"} playsInline muted autoPlay aria-label="Vista en vivo de la cámara trasera para escanear el código QR" />
+        <video ref={videoRef} playsInline muted autoPlay aria-label="Vista en vivo de la cámara trasera para escanear el código QR" style={{ display: cameraActive ? "block" : "none", position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", borderRadius: "1rem", zIndex: 1, background: "#111" }} />
         {!cameraActive && <><QrCode size={120} /><span /><span /><span /><span /></>}
-        {cameraActive && <div className="absolute inset-0 pointer-events-none rounded-xl border-4 border-green-700/70"><span className="absolute left-1/2 top-1/2 h-0.5 w-4/5 -translate-x-1/2 bg-red-500/80" /></div>}
+        {cameraActive && <div aria-hidden="true" style={{ position: "absolute", inset: "12%", zIndex: 2, pointerEvents: "none", border: "3px solid #22a06b", borderRadius: "1rem", boxShadow: "0 0 0 999px rgba(0,0,0,.12)" }}><div style={{ position: "absolute", left: 0, right: 0, top: "50%", height: "2px", background: "#ef4444" }} /></div>}
       </div>
       <Title as="h2">Registra la asistencia</Title>
       <p>En Android, abre la cámara desde aquí y apunta al código QR del asistente. También puedes pegar el código manualmente.</p>
