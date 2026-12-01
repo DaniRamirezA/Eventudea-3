@@ -17,7 +17,7 @@ interface State {
   sendPasswordReset: (email: string) => Promise<void>;
   changePassword: (password: string) => Promise<void>;
   clearAuthFlow: () => void;
-  logout: () => void;
+  logout: () => Promise<void>;
   notify: (message: string) => void;
 }
 const Context = createContext<State | null>(null);
@@ -84,7 +84,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     await reload(null);
   };
   const clearAuthFlow=()=>setAuthFlow(null);
-  const logout=()=>{void signOut().finally(()=>{setUserId(null);void repository.load(null).then(setDb).catch(e=>setError((e as Error).message));});};
+  const logout=async()=>{await signOut();setUserId(null);setAuthFlow(null);await reload(null);};
   return <Context.Provider value={{db,user,error,authFlow,run,login,signup,sendPasswordReset,changePassword,clearAuthFlow,logout,notify}}>{children}{toast&&<div className="toast max-w-[calc(100vw-2rem)]" role="status"><span>{toast}</span><button className="min-h-11 min-w-11" aria-label="Cerrar notificación" onClick={()=>setToast("")}>×</button></div>}</Context.Provider>;
 }
 export const useApp=()=>{const ctx=useContext(Context);if(!ctx)throw new Error("AppProvider requerido.");return ctx;};
