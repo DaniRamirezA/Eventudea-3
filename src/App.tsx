@@ -9,8 +9,9 @@ import AuthPage from "./views/AuthPage";
 import ActivityPage from "./views/ActivityPage";
 import EventEditor from "./views/EventEditor";
 import { EventBrowser, EventDetailPage } from "./views/EventBrowser";
-import { DashboardPage, ManagedEventsPage, ApprovalsPage, AttendancePage, EnrollmentsPage, ReportsPage } from "./views/ManagementPages";
+import { DashboardPage, ManagedEventsPage, ApprovalsPage, EnrollmentsPage, ReportsPage } from "./views/ManagementPages";
 import { CatalogPage, UsersPage } from "./views/AdminPages";
+import QrAttendanceScanner from "./components/QrAttendanceScanner";
 import { visibleEvents } from "./services/event-service";
 import type { Role } from "./lib/types";
 
@@ -69,7 +70,7 @@ function Workspace() {
     {screen === "create-event" && (!selectedId || selected ? <EventEditor key={selectedId ?? "new"} event={selected} done={() => navigate("my-events")} /> : <EmptyState title="Sin acceso al evento" text="Solo puedes editar eventos de tu propiedad." />)}
     {(screen === "my-events" || screen === "all-events") && <ManagedEventsPage navigate={navigate} />}
     {screen === "approvals" && <ApprovalsPage />}
-    {screen === "qr" && <AttendancePage />}
+    {screen === "qr" && <QrAttendanceScanner />}
     {screen === "reports" && <ReportsPage />}
     {screen === "users" && <UsersPage />}
     {screen === "enrollments" && <EnrollmentsPage key={selectedId ?? "all"} eventId={selectedId} />}
