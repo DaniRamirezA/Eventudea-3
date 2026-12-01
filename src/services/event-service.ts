@@ -6,7 +6,8 @@ function ensure(condition: unknown, message: string): asserts condition {
 }
 export const activeEnrollments = (db: Database, eventId?: number) =>
   db.registrations.filter(r => !r.cancelled && (eventId === undefined || r.eventId === eventId));
-export const eventEnded = (e: ManagedEvent) => e.status === "Finalizado" || new Date(`${e.date}T${e.time}`).getTime() < Date.now();
+export const eventStartsAt = (date: string, time: string) => new Date(`${date}T${time}:00-05:00`).getTime();
+export const eventEnded = (e: ManagedEvent) => e.status === "Finalizado" || eventStartsAt(e.date, e.time) < Date.now();
 export const certificateEligible = (db: Database, r: Enrollment) => {
   const event = db.events.find(e => e.id === r.eventId);
   return !!event && !r.cancelled && r.attendance === "Asistió" && r.attendancePercent >= event.minimumAttendance && eventEnded(event);
@@ -49,7 +50,7 @@ export function execute(db: Database, actorId: string, command: Command): Databa
       const parsed = eventSchema.safeParse(command.input);
       ensure(parsed.success, parsed.error?.issues[0]?.message ?? "Datos del evento inválidos.");
       const input = parsed.data;
-      ensure(new Date(`${input.date}T${input.time}`).getTime() > Date.now(), "Selecciona una fecha y hora futuras.");
+      ensure(eventStartsAt(input.date, input.time) > Date.now(), "Selecciona una fecha y hora futuras.");
       ensure(next.categories.includes(input.category), "La categoría no está disponible.");
       const place = next.venues.find(v => v.name === input.venue);
       ensure(place && input.capacity <= place.capacity, "La capacidad supera el aforo del espacio.");
