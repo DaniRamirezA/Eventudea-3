@@ -13,8 +13,8 @@ export function useNavigation() {
     return () => window.removeEventListener("popstate", read);
   }, []);
   const navigate = (next: string, id?: number) => {
-    history.pushState(null, "", `/${next}${id ? `?id=${id}` : ""}`);
-    setScreen(next); setSelectedId(id); window.scrollTo({ top: 0 });
+    history.pushState(null, "", `${next ? `/${next}` : "/"}${id ? `?id=${id}` : ""}`);
+    setScreen(next || "events"); setSelectedId(id); window.scrollTo({ top: 0 });
   };
   return { screen, selectedId, navigate };
 }
