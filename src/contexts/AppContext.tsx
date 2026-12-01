@@ -12,6 +12,7 @@ interface State {
   error: string;
   authFlow: "recovery" | "signup" | "other" | null;
   run: (command: Command, success?: string) => boolean;
+  runAsync: (command: Command, success?: string) => Promise<void>;
   login: (email: string, password: string) => Promise<void>;
   signup: (name: string, email: string, password: string, role: "asistente" | "organizador") => Promise<void>;
   sendPasswordReset: (email: string) => Promise<void>;
@@ -57,6 +58,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     })();
     return true;
   };
+  const runAsync=async(command:Command,success="Cambios guardados correctamente.")=>{
+    if(!user) throw new Error("Inicia sesión para continuar.");
+    await repository.run(command,user);
+    await reload(user.id);
+    notify(success);
+  };
   const login=async(email:string,password:string)=>{
     const input=loginSchema.parse({email:email.trim(),password});
     const session=await signIn(input.email,input.password);
@@ -85,6 +92,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
   const clearAuthFlow=()=>setAuthFlow(null);
   const logout=async()=>{await signOut();setUserId(null);setAuthFlow(null);await reload(null);};
-  return <Context.Provider value={{db,user,error,authFlow,run,login,signup,sendPasswordReset,changePassword,clearAuthFlow,logout,notify}}>{children}{toast&&<div className="toast max-w-[calc(100vw-2rem)]" role="status"><span>{toast}</span><button className="min-h-11 min-w-11" aria-label="Cerrar notificación" onClick={()=>setToast("")}>×</button></div>}</Context.Provider>;
+  return <Context.Provider value={{db,user,error,authFlow,run,runAsync,login,signup,sendPasswordReset,changePassword,clearAuthFlow,logout,notify}}>{children}{toast&&<div className="toast max-w-[calc(100vw-2rem)]" role="status"><span>{toast}</span><button className="min-h-11 min-w-11" aria-label="Cerrar notificación" onClick={()=>setToast("")}>×</button></div>}</Context.Provider>;
 }
 export const useApp=()=>{const ctx=useContext(Context);if(!ctx)throw new Error("AppProvider requerido.");return ctx;};
