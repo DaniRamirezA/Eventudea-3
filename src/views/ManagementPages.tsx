@@ -221,8 +221,43 @@ export function EnrollmentsPage({ eventId, certificatesOnly = false }: { eventId
   const [busy, setBusy] = useState("");
   const events = visibleEvents(db!, user!);
   const rows = db!.registrations.filter(r => events.some(e => e.id === r.eventId) && (!eventFilter || r.eventId === Number(eventFilter)) && (!certificatesOnly || certificateEligible(db!, r)) && (db!.users.find(u => u.id === r.userId)?.name.toLowerCase().includes(query.toLowerCase()) || r.code.toLowerCase().includes(query.toLowerCase())));
-  const csv = () => downloadCsv("EventUdeA-inscripciones.csv", [["Evento", "Asistente", "Correo", "Código", "Inscripción", "Asistencia", "Porcentaje", "Certificado"], ...rows.map(r => { const u = db!.users.find(u => u.id === r.userId)!; return [db!.events.find(e => e.id === r.eventId)!.name, u.name, u.email, r.code, r.cancelled ? "Cancelada" : "Activa", r.attendance, r.attendancePercent, certificateEligible(db!, r) ? "Sí" : "No"]; })]);
-  return <><PageHeader eyebrow="Participación" title={certificatesOnly ? "Certificados emitibles" : "Gestión de inscritos"} description="Consulta participantes, códigos individuales y asistencia. Los registros cancelados se conservan para trazabilidad." action={<Button variant="secondary" onClick={csv}><Download size={17} />Exportar CSV</Button>} />
+  const exportRows = db!.registrations.filter(r => events.some(e => e.id === r.eventId) && (!eventFilter || r.eventId === Number(eventFilter)) && (!certificatesOnly || certificateEligible(db!, r)));
+  const exportExcel = () => {
+    const selectedEvent = events.find(e => e.id === Number(eventFilter));
+    const rowsForExcel = exportRows.map(r => {
+      const participant = db!.users.find(u => u.id === r.userId);
+      const event = events.find(e => e.id === r.eventId);
+      const attendance = r.cancelled ? "No aplica" : r.attendance === "Asistió" ? "Asistió" : event && eventEnded(event) ? "No asistió" : "Pendiente";
+      return [
+        event?.name ?? "Evento no disponible",
+        participant?.name ?? "Usuario no disponible",
+        participant?.email ?? "",
+        r.cancelled ? "Cancelada" : "Activa",
+        attendance,
+        r.cancelled ? "—" : r.attendancePercent,
+        r.attendedAt ? new Date(r.attendedAt).toLocaleString("es-CO") : "—",
+        certificateEligible(db!, r) ? "Sí" : "No"
+      ];
+    });
+    downloadExcel(
+      selectedEvent ? `EventUdeA-participantes-${selectedEvent.id}.xlsx` : "EventUdeA-participantes.xlsx",
+      [{
+        name: "Participantes",
+        titleRows: [0],
+        subtitleRows: [1],
+        headerRows: [3],
+        columnWidths: [34, 28, 36, 20, 20, 15, 24, 16],
+        rows: [
+          ["UNIVERSIDAD DE ANTIOQUIA · EVENTUDEA"],
+          [selectedEvent ? `Participantes · ${selectedEvent.name}` : "Listado general de participantes"],
+          [""],
+          ["Evento", "Nombre", "Correo", "Estado de inscripción", "Asistencia", "Porcentaje", "Fecha de asistencia", "Certificado"],
+          ...rowsForExcel
+        ]
+      }]
+    );
+  };
+  return <><PageHeader eyebrow="Participación" title={certificatesOnly ? "Certificados emitibles" : "Gestión de inscritos"} description="Consulta participantes, códigos individuales y asistencia. Los registros cancelados se conservan para trazabilidad." action={<Button variant="secondary" onClick={exportExcel}><Download size={17} />Descargar Excel</Button>} />
     <div className="grid gap-3 sm:grid-cols-2 mb-5"><Input label="Buscar asistente o código" value={query} onChange={e => setQuery(e.target.value)} /><Select label="Evento" value={eventFilter} onChange={e => setEventFilter(e.target.value)}><option value="">Todos mis eventos</option>{events.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
     <Card><div className="table-wrap"><table><thead><tr><th>Asistente</th><th>Evento y código QR</th><th>Estado</th><th>Asistencia</th><th>Certificado</th></tr></thead><tbody>{rows.map(r => { const u = db!.users.find(u => u.id === r.userId)!; return <tr key={r.id}><td><strong>{u.name}</strong><span>{u.email}</span></td><td><strong>{db!.events.find(e => e.id === r.eventId)?.name}</strong><span className="break-all">{r.code}</span><Button variant="ghost" onClick={async () => { try { await navigator.clipboard.writeText(r.code); notify("Código copiado."); } catch { notify("Selecciona el código para copiarlo manualmente."); } }}>Copiar código</Button></td><td><Badge tone={r.cancelled ? "red" : "green"}>{r.cancelled ? "Cancelada" : "Activa"}</Badge></td><td>{r.attendance} · {r.attendancePercent}%{r.attendedAt && <span>{new Date(r.attendedAt).toLocaleString("es-CO")}</span>}</td><td>{certificateEligible(db!, r) ? <Button variant="secondary" loading={busy === r.id} onClick={async () => { setBusy(r.id); try { await downloadCertificate(db!, r); } catch (e) { notify((e as Error).message); } finally { setBusy(""); } }}>Descargar PDF</Button> : "No disponible"}</td></tr>; })}</tbody></table>{!rows.length && <EmptyState icon={<Users />} title="Sin registros" text="No hay inscripciones que coincidan con estos filtros." />}</div></Card>
   </>;
