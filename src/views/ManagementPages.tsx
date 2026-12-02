@@ -230,8 +230,17 @@ export function EnrollmentsPage({ eventId, certificatesOnly = false }: { eventId
 export function ReportsPage() {
   const { db, user } = useApp();
   const [period, setPeriod] = useState("all");
+  const [selectedEventId, setSelectedEventId] = useState("");
   const allEvents = visibleEvents(db!, user!);
   const events = allEvents.filter(e => period === "all" || (period === "past" ? eventEnded(e) : !eventEnded(e)));
+  const selectedEvent = allEvents.find(e => String(e.id) === selectedEventId) ?? allEvents[0];
+  const selectedRegistrations = selectedEvent ? activeEnrollments(db!, selectedEvent.id) : [];
+  const selectedAttended = selectedRegistrations.filter(r => r.attendance === "Asistió").length;
+  const selectedCertificates = selectedRegistrations.filter(r => certificateEligible(db!, r)).length;
+  const selectedOccupancy = selectedEvent?.capacity ? Math.round(selectedRegistrations.length / selectedEvent.capacity * 100) : 0;
+  const selectedIsEnded = selectedEvent ? eventEnded(selectedEvent) : false;
+  const selectedAbsences = selectedIsEnded ? Math.max(0, selectedRegistrations.length - selectedAttended) : null;
+  const selectedAttendanceRate = selectedIsEnded && selectedRegistrations.length ? Math.round(selectedAttended / selectedRegistrations.length * 100) : null;
   const stats = events.map(e => {
     const regs = activeEnrollments(db!, e.id);
     return { event: e, registered: regs.length, attended: regs.filter(r => r.attendance === "Asistió").length, certificates: regs.filter(r => certificateEligible(db!, r)).length };
@@ -291,5 +300,30 @@ export function ReportsPage() {
         <p className="report-participation-note">{completedRegistrations ? "La tasa se calcula sobre las inscripciones activas de eventos cuya fecha ya pasó. Las inscripciones sin lectura QR se muestran como asistencia no registrada." : "Aún no hay eventos finalizados con inscripciones suficientes para calcular la tasa de asistencia."}</p>
       </Card>
     </div>
+    <Card className="chart-card report-event-detail">
+      <div className="section-head">
+        <div><Title as="h2">Reporte por evento</Title><p>Consulta los resultados y la participación de cada actividad.</p></div>
+        {allEvents.length > 0 && <Select label="Seleccionar evento" value={selectedEvent ? String(selectedEvent.id) : ""} onChange={e => setSelectedEventId(e.target.value)}>{allEvents.map(e => <option key={e.id} value={String(e.id)}>{e.name}</option>)}</Select>}
+      </div>
+      {selectedEvent ? <>
+        <div className="report-event-meta">
+          <span>{selectedEvent.date} · {selectedEvent.time}</span><span>{selectedEvent.category}</span><span>{selectedEvent.venue}</span><span>Estado: {selectedEvent.status}</span>
+        </div>
+        <div className="report-event-kpis">
+          <div><span>Inscripciones activas</span><strong>{selectedRegistrations.length}</strong></div>
+          <div><span>Asistencias confirmadas</span><strong>{selectedAttended}</strong></div>
+          <div><span>Ocupación del aforo</span><strong>{selectedOccupancy}%</strong></div>
+          <div><span>Certificados emitidos / elegibles</span><strong>{selectedCertificates}</strong></div>
+        </div>
+        <div className="report-event-progress">
+          <div><span>Ocupación</span><strong>{selectedRegistrations.length} de {selectedEvent.capacity} cupos</strong></div>
+          <div className="report-attendance-track"><div style={{ width: `${Math.min(100, selectedOccupancy)}%` }} /></div>
+        </div>
+        <div className="report-event-footer">
+          <p className="report-participation-note">{selectedIsEnded ? selectedRegistrations.length ? `Asistencia: ${selectedAttendanceRate}%. Inscripciones sin asistencia registrada: ${selectedAbsences}.` : "El evento finalizó sin inscripciones registradas." : "El evento aún no ha finalizado; las ausencias y la tasa definitiva de asistencia no se calculan."}</p>
+          <Button variant="secondary" onClick={() => downloadCsv(`EventUdeA-evento-${selectedEvent.id}-reporte.csv`, [["Indicador", "Resultado"], ["Evento", selectedEvent.name], ["Fecha", selectedEvent.date], ["Hora", selectedEvent.time], ["Categoría", selectedEvent.category], ["Lugar", selectedEvent.venue], ["Estado", selectedEvent.status], ["Inscripciones activas", selectedRegistrations.length], ["Asistencias confirmadas", selectedAttended], ["Ocupación (%)", selectedOccupancy], ["Certificados emitidos o elegibles", selectedCertificates], ["Inasistencias", selectedAbsences ?? "Aún no aplica"], ["Tasa de asistencia (%)", selectedAttendanceRate ?? "Aún no aplica"]])}><Download size={17} />Exportar reporte del evento</Button>
+        </div>
+      </> : <EmptyState icon={<BarChart3 />} title="No hay eventos para consultar" text="Cuando existan eventos disponibles, sus reportes aparecerán aquí." />}
+    </Card>
   </>;
 }
