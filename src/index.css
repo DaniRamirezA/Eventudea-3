@@ -338,3 +338,24 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .modal-actions { flex-direction: column-reverse; }
   .modal-actions .btn { width: 100%; }
 }
+
+
+.report-kpis { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 1rem; margin: 1.2rem 0; }
+.report-kpi { padding: 1.1rem 1.2rem; display: grid; gap: .35rem; }
+.report-kpi span { color: var(--muted); font-size: .82rem; font-weight: 650; }
+.report-kpi strong { color: var(--ink); font-size: 2rem; line-height: 1.15; font-weight: 750; }
+.report-kpi small { color: var(--muted); font-size: .75rem; }
+.report-chart { margin-top: .5rem; }
+.report-donut-layout { display: flex; align-items: center; justify-content: center; gap: clamp(2rem,8vw,6rem); padding: 1.5rem 1rem .8rem; }
+.report-donut { width: 13rem; height: 13rem; flex: 0 0 13rem; border-radius: 50%; display: grid; place-items: center; }
+.report-donut>div { width: 8.2rem; height: 8.2rem; border-radius: 50%; background: var(--surface,#fff); display: grid; align-content: center; justify-items: center; box-shadow: 0 0 0 1px var(--line); }
+.report-donut strong { font-size: 2rem; line-height: 1.1; color: var(--ink); }
+.report-donut span { color: var(--muted); font-size: .8rem; }
+.report-legend { width: min(22rem,100%); display: grid; gap: .85rem; }
+.report-legend>div,.report-legend>div>span { display: flex; align-items: center; }
+.report-legend>div { justify-content: space-between; gap: 1rem; border-bottom: 1px solid var(--line); padding-bottom: .65rem; }
+.report-legend>div>span { gap: .6rem; color: var(--ink); font-size: .88rem; }
+.report-legend i { display: inline-block; width: .75rem; height: .75rem; border-radius: 3px; }
+.report-legend strong { font-size: .95rem; color: var(--ink); }
+@media (max-width: 900px) { .report-kpis { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width: 560px) { .report-kpis { grid-template-columns: 1fr 1fr; gap: .65rem; } .report-kpi { padding: .9rem; } .report-kpi strong { font-size: 1.65rem; } .report-donut-layout { flex-direction: column; gap: 1.5rem; } .report-legend { width: 100%; } }
