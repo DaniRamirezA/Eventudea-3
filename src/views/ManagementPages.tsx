@@ -238,6 +238,11 @@ export function ReportsPage() {
   });
   const totalRegistrations = stats.reduce((sum, s) => sum + s.registered, 0);
   const totalAttendance = stats.reduce((sum, s) => sum + s.attended, 0);
+  const completedStats = stats.filter(s => eventEnded(s.event));
+  const completedRegistrations = completedStats.reduce((sum, s) => sum + s.registered, 0);
+  const completedAttendance = completedStats.reduce((sum, s) => sum + s.attended, 0);
+  const noAttendanceRecorded = Math.max(0, completedRegistrations - completedAttendance);
+  const attendanceRate = completedRegistrations ? Math.round(completedAttendance / completedRegistrations * 100) : 0;
   const published = events.filter(e => e.status === "Publicado").length;
   const statusColors: Record<string, string> = {
     "Publicado": "#168052",
@@ -262,14 +267,29 @@ export function ReportsPage() {
       <Card className="report-kpi"><span>Inscripciones activas</span><strong>{totalRegistrations}</strong><small>Sin cancelaciones</small></Card>
       <Card className="report-kpi"><span>Asistencias registradas</span><strong>{totalAttendance}</strong><small>Participaciones verificadas</small></Card>
     </div>
-    <Card className="chart-card report-chart">
-      <div className="section-head"><div><Title as="h2">Eventos por estado</Title><p>Distribución de los eventos visibles para tu perfil.</p></div><Select label="Periodo" value={period} onChange={e => setPeriod(e.target.value)}><option value="all">Todos</option><option value="upcoming">Próximos</option><option value="past">Finalizados y anteriores</option></Select></div>
-      {events.length ? <div className="report-donut-layout">
-        <div className="report-donut" style={donutStyle} role="img" aria-label={distribution.map(item => `${item.status}: ${item.count}`).join(", ")}>
-          <div><strong>{events.length}</strong><span>eventos</span></div>
+    <div className="report-panels">
+      <Card className="chart-card report-chart report-status-panel">
+        <div className="section-head"><div><Title as="h2">Eventos por estado</Title><p>Distribución de los eventos visibles para tu perfil.</p></div><Select label="Periodo" value={period} onChange={e => setPeriod(e.target.value)}><option value="all">Todos</option><option value="upcoming">Próximos</option><option value="past">Finalizados y anteriores</option></Select></div>
+        {events.length ? <div className="report-donut-layout">
+          <div className="report-donut" style={donutStyle} role="img" aria-label={distribution.map(item => `${item.status}: ${item.count}`).join(", ")}>
+            <div><strong>{events.length}</strong><span>eventos</span></div>
+          </div>
+          <div className="report-legend">{distribution.map(item => <div key={item.status}><span><i style={{ background: item.color }} />{item.status}</span><strong>{item.count}</strong></div>)}</div>
+        </div> : <EmptyState icon={<BarChart3 />} title="Sin eventos en este periodo" text="No hay datos para mostrar con el filtro seleccionado." />}
+      </Card>
+      <Card className="chart-card report-chart report-participation-panel">
+        <div className="section-head"><div><Title as="h2">Participación</Title><p>Inscripciones y asistencia en eventos finalizados.</p></div></div>
+        <div className="report-participation-kpis">
+          <div><span>Inscripciones activas</span><strong>{totalRegistrations}</strong></div>
+          <div><span>Asistencias confirmadas</span><strong>{totalAttendance}</strong></div>
+          <div><span>Sin asistencia registrada</span><strong>{noAttendanceRecorded}</strong></div>
+          <div><span>Tasa de asistencia</span><strong>{completedRegistrations ? `${attendanceRate}%` : "—"}</strong></div>
         </div>
-        <div className="report-legend">{distribution.map(item => <div key={item.status}><span><i style={{ background: item.color }} />{item.status}</span><strong>{item.count}</strong></div>)}</div>
-      </div> : <EmptyState icon={<BarChart3 />} title="Sin eventos en este periodo" text="No hay datos para mostrar con el filtro seleccionado." />}
-    </Card>
+        <div className="report-attendance-track" aria-label={completedRegistrations ? `Asistencia registrada: ${attendanceRate} por ciento` : "Sin eventos finalizados con inscripciones"}>
+          <div style={{ width: `${attendanceRate}%` }} />
+        </div>
+        <p className="report-participation-note">{completedRegistrations ? "La tasa se calcula sobre las inscripciones activas de eventos cuya fecha ya pasó. Las inscripciones sin lectura QR se muestran como asistencia no registrada." : "Aún no hay eventos finalizados con inscripciones suficientes para calcular la tasa de asistencia."}</p>
+      </Card>
+    </div>
   </>;
 }
