@@ -359,3 +359,20 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .report-legend strong { font-size: .95rem; color: var(--ink); }
 @media (max-width: 900px) { .report-kpis { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media (max-width: 560px) { .report-kpis { grid-template-columns: 1fr 1fr; gap: .65rem; } .report-kpi { padding: .9rem; } .report-kpi strong { font-size: 1.65rem; } .report-donut-layout { flex-direction: column; gap: 1.5rem; } .report-legend { width: 100%; } }
+
+
+.report-panels { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:1rem; align-items:stretch; margin-top:.5rem; }
+.report-panels .report-chart { min-width:0; margin-top:0; }
+.report-status-panel,.report-participation-panel { padding:1.25rem; }
+.report-status-panel .report-donut-layout { gap:1.25rem; padding:1.5rem .25rem .5rem; }
+.report-status-panel .report-donut { width:10.5rem; height:10.5rem; flex-basis:10.5rem; }
+.report-status-panel .report-donut>div { width:6.8rem; height:6.8rem; }
+.report-participation-kpis { display:grid; grid-template-columns:1fr 1fr; gap:1.2rem 1rem; padding:1.6rem .25rem .8rem; }
+.report-participation-kpis>div { display:grid; gap:.4rem; border-bottom:1px solid var(--line); padding-bottom:.8rem; }
+.report-participation-kpis span { color:var(--muted); font-size:.82rem; }
+.report-participation-kpis strong { color:var(--ink); font-size:1.8rem; line-height:1.2; }
+.report-attendance-track { height:.7rem; overflow:hidden; border-radius:99px; background:var(--line); }
+.report-attendance-track>div { height:100%; border-radius:inherit; background:#168052; transition:width .2s ease; }
+.report-participation-note { margin-top:.8rem; color:var(--muted); font-size:.75rem; line-height:1.5; }
+@media (max-width:1050px) { .report-panels { grid-template-columns:1fr; } .report-status-panel .report-donut-layout { gap:clamp(2rem,8vw,6rem); } }
+@media (max-width:560px) { .report-participation-kpis { gap:.9rem .7rem; } .report-participation-kpis strong { font-size:1.5rem; } }
