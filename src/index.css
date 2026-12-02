@@ -391,3 +391,12 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .report-event-footer .btn { flex-shrink:0; }
 @media (max-width:800px) { .report-event-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media (max-width:560px) { .report-event-detail { padding:1rem; } .report-event-footer { align-items:stretch; flex-direction:column; } .report-event-footer .btn { width:100%; } .report-event-kpis strong { font-size:1.4rem; } }
+
+.event-image-frame { width:100%; height:100%; position:relative; overflow:hidden; }
+.event-image-frame>img { display:block; width:100%; height:100%; object-fit:cover; }
+.event-image-placeholder { width:100%; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.65rem; color:#fff; background:radial-gradient(circle at 75% 25%,rgba(255,255,255,.16),transparent 28%),linear-gradient(135deg,#145a3d,#0d3f2b); text-align:center; font-weight:700; letter-spacing:.02em; }
+.event-image-placeholder small { font-size:.7rem; font-weight:500; opacity:.78; letter-spacing:.08em; text-transform:uppercase; }
+.event-image-orbit { position:absolute; width:10rem; height:10rem; border:1px solid rgba(255,255,255,.16); border-radius:50%; }
+.event-image-placeholder svg { z-index:1; }
+.event-image-placeholder span:not(.event-image-orbit),.event-image-placeholder small { z-index:1; }
+.detail-hero .event-image-frame { position:absolute; inset:0; }
