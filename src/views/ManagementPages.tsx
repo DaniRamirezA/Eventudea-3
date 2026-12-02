@@ -4,7 +4,7 @@ import { Badge, Button, Card, EmptyState, Input, Modal, Select, Textarea, Title 
 import { PageHeader } from "../components/PageHeader";
 import { useApp } from "../contexts/AppContext";
 import { activeEnrollments, certificateEligible, eventEnded, visibleEvents } from "../services/event-service";
-import { downloadCertificate, downloadCsv } from "../services/download-service";
+import { downloadCertificate, downloadCsv, downloadExcel } from "../services/download-service";
 import type { ManagedEvent } from "../types/domain";
 
 const tone = (status: string) => status === "Publicado" ? "green" : status === "Rechazado" ? "red" : status === "Pendiente de aprobación" ? "amber" : "neutral";
@@ -269,7 +269,10 @@ export function ReportsPage() {
     return `${item.color} ${start}% ${offset}%`;
   });
   const donutStyle = { background: segments.length ? `conic-gradient(${segments.join(", ")})` : "var(--line)" };
-  return <><PageHeader eyebrow="Analítica" title="Reportes de participación" description="Indicadores generales y distribución de eventos según los registros disponibles." action={<Button variant="secondary" onClick={() => downloadCsv("EventUdeA-reporte.csv", [["Evento", "Estado", "Inscritos", "Asistencias", "Certificados"], ...stats.map(s => [s.event.name, s.event.status, s.registered, s.attended, s.certificates])])}><Download size={17} />Exportar CSV</Button>} />
+  return <><PageHeader eyebrow="Analítica" title="Reportes de participación" description="Indicadores generales y distribución de eventos según los registros disponibles." action={<Button variant="secondary" onClick={() => downloadExcel("EventUdeA-reporte.xlsx", [
+      { name: "Resumen", titleRows: [0], subtitleRows: [1], headerRows: [3], columnWidths: [38, 24, 18, 18, 18], rows: [["UNIVERSIDAD DE ANTIOQUIA · EVENTUDEA"], ["Reporte general de participación"], [""], ["Evento", "Estado", "Inscripciones activas", "Asistencias", "Certificados"], ...stats.map(s => [s.event.name, s.event.status, s.registered, s.attended, s.certificates])] },
+      { name: "Participantes", titleRows: [0], subtitleRows: [1], headerRows: [3], columnWidths: [34, 34, 22, 18, 18, 16, 16], rows: [["UNIVERSIDAD DE ANTIOQUIA · EVENTUDEA"], ["Detalle de inscripciones por evento"], [""], ["Evento", "Asistente", "Correo", "Estado inscripción", "Asistencia", "Porcentaje", "Certificado"], ...stats.flatMap(s => activeEnrollments(db!, s.event.id).map(r => { const participant = db!.users.find(u => u.id === r.userId); return [s.event.name, participant?.name ?? "Usuario no disponible", participant?.email ?? "", r.cancelled ? "Cancelada" : "Activa", r.attendance, r.attendancePercent, certificateEligible(db!, r) ? "Sí" : "No"]; }))] }
+    ])}><Download size={17} />Exportar Excel</Button>}  />
     <div className="report-kpis">
       <Card className="report-kpi"><span>Total de eventos</span><strong>{events.length}</strong><small>En el periodo seleccionado</small></Card>
       <Card className="report-kpi"><span>Eventos publicados</span><strong>{published}</strong><small>Disponibles para la comunidad</small></Card>
@@ -321,7 +324,10 @@ export function ReportsPage() {
         </div>
         <div className="report-event-footer">
           <p className="report-participation-note">{selectedIsEnded ? selectedRegistrations.length ? `Asistencia: ${selectedAttendanceRate}%. Inscripciones sin asistencia registrada: ${selectedAbsences}.` : "El evento finalizó sin inscripciones registradas." : "El evento aún no ha finalizado; las ausencias y la tasa definitiva de asistencia no se calculan."}</p>
-          <Button variant="secondary" onClick={() => downloadCsv(`EventUdeA-evento-${selectedEvent.id}-reporte.csv`, [["Indicador", "Resultado"], ["Evento", selectedEvent.name], ["Fecha", selectedEvent.date], ["Hora", selectedEvent.time], ["Categoría", selectedEvent.category], ["Lugar", selectedEvent.venue], ["Estado", selectedEvent.status], ["Inscripciones activas", selectedRegistrations.length], ["Asistencias confirmadas", selectedAttended], ["Ocupación (%)", selectedOccupancy], ["Certificados emitidos o elegibles", selectedCertificates], ["Inasistencias", selectedAbsences ?? "Aún no aplica"], ["Tasa de asistencia (%)", selectedAttendanceRate ?? "Aún no aplica"]])}><Download size={17} />Exportar reporte del evento</Button>
+          <Button variant="secondary" onClick={() => downloadExcel(`EventUdeA-evento-${selectedEvent.id}-reporte.xlsx`, [
+            { name: "Resumen", titleRows: [0], subtitleRows: [1], headerRows: [3], columnWidths: [38, 34], rows: [["UNIVERSIDAD DE ANTIOQUIA · EVENTUDEA"], ["Reporte individual de participación"], [""], ["Indicador", "Resultado"], ["Evento", selectedEvent.name], ["Fecha", selectedEvent.date], ["Hora", selectedEvent.time], ["Categoría", selectedEvent.category], ["Lugar", selectedEvent.venue], ["Estado", selectedEvent.status], ["Inscripciones activas", selectedRegistrations.length], ["Asistencias confirmadas", selectedAttended], ["Ocupación (%)", selectedOccupancy], ["Certificados emitidos o elegibles", selectedCertificates], ["Inasistencias", selectedAbsences ?? "Aún no aplica"], ["Tasa de asistencia (%)", selectedAttendanceRate ?? "Aún no aplica"]] },
+            { name: "Participantes", titleRows: [0], subtitleRows: [1], headerRows: [3], columnWidths: [32, 34, 22, 18, 18, 16, 16], rows: [["UNIVERSIDAD DE ANTIOQUIA · EVENTUDEA"], [`Participantes · ${selectedEvent.name}`], [""], ["Asistente", "Correo", "Código de inscripción", "Estado", "Asistencia", "Porcentaje", "Certificado"], ...selectedRegistrations.map(r => { const participant = db!.users.find(u => u.id === r.userId); return [participant?.name ?? "Usuario no disponible", participant?.email ?? "", r.code, r.cancelled ? "Cancelada" : "Activa", r.attendance, r.attendancePercent, certificateEligible(db!, r) ? "Sí" : "No"]; })] }
+          ])}><Download size={17} />Exportar Excel</Button>
         </div>
       </> : <EmptyState icon={<BarChart3 />} title="No hay eventos para consultar" text="Cuando existan eventos disponibles, sus reportes aparecerán aquí." />}
     </Card>
