@@ -36,7 +36,12 @@ function zipStore(files: { name: string; content: string }[]) {
   }
   const directorySize = central.reduce((sum, part) => sum + part.length, 0);
   const end = new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(directorySize), ...u32(offset), ...u16(0)]);
-  return new Blob([...chunks, ...central, end], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  const parts: ArrayBuffer[] = [...chunks, ...central, end].map(chunk => {
+    const copy = new Uint8Array(chunk.byteLength);
+    copy.set(chunk);
+    return copy.buffer;
+  });
+  return new Blob(parts, { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
 }
 export function downloadExcel(filename: string, sheets: WorkbookSheet[]) {
   const esc = xmlEscape;
