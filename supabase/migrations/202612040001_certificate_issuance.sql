@@ -87,7 +87,7 @@ begin
   values (
     p_registration_id,
     v_template.id,
-    'CERT-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 16))
+    'CERT-' || upper(substr(replace(extensions.gen_random_uuid()::text, '-', ''), 1, 16))
   )
   on conflict (registration_id) do nothing;
 
