@@ -41,7 +41,7 @@ begin
   where events.id = v_registration.event_id;
 
   if not found
-     or (v_event.event_date + v_event.event_time) > now()
+     or ((v_event.event_date + v_event.event_time) at time zone 'America/Bogota') > now()
      or v_registration.attendance_percent < v_event.minimum_attendance then
     raise exception 'El participante aún no cumple los requisitos del certificado.';
   end if;
@@ -104,4 +104,5 @@ begin
 end;
 $$;
 
-revoke all on function public.issue_certificate(uuid) from public, anon;\ngrant execute on function public.issue_certificate(uuid) to authenticated;
+revoke all on function public.issue_certificate(uuid) from public, anon;
+grant execute on function public.issue_certificate(uuid) to authenticated;
