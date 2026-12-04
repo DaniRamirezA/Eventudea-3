@@ -89,7 +89,7 @@ begin
     v_template.id,
     'CERT-' || upper(substr(replace(extensions.gen_random_uuid()::text, '-', ''), 1, 16))
   )
-  on conflict (registration_id) do nothing;
+  on conflict on constraint certificates_registration_id_key do nothing;
 
   select * into v_certificate
   from public.certificates
