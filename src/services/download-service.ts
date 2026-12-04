@@ -1,5 +1,6 @@
 import type { Database, Enrollment } from "../types/domain";
 import { certificateEligible } from "./event-service";
+import { authRequest } from "../lib/supabase";
 
 type WorkbookSheet = { name: string; rows: (string | number | null)[][]; titleRows?: number[]; subtitleRows?: number[]; headerRows?: number[]; columnWidths?: number[] };
 
@@ -89,19 +90,53 @@ export function downloadCsv(filename: string, rows: (string | number)[][]) {
 }
 export async function downloadCertificate(db: Database, registration: Enrollment) {
   if (!certificateEligible(db, registration)) throw new Error("No cumples los requisitos de certificación.");
+
+  const issued = await authRequest("/rest/v1/rpc/issue_certificate", {
+    method: "POST",
+    body: JSON.stringify({ p_registration_id: registration.id }),
+  });
+  const certificate = Array.isArray(issued) ? issued[0] : issued;
+  if (!certificate?.verification_code || !certificate?.template_name) {
+    throw new Error("Supabase no devolvió los datos del certificado emitido.");
+  }
+
   const { jsPDF } = await import("jspdf");
-  const event = db.events.find(e => e.id === registration.eventId)!;
-  const user = db.users.find(u => u.id === registration.userId)!;
+  const event = db.events.find(e => e.id === registration.eventId);
+  const user = db.users.find(u => u.id === registration.userId);
+  if (!event || !user) throw new Error("No se encontró la información del evento o participante.");
+
   const doc = new jsPDF({ orientation: "landscape" });
-  doc.setDrawColor(22, 82, 56); doc.setLineWidth(1); doc.rect(10, 10, 277, 190);
-  doc.setTextColor(22, 82, 56); doc.setFontSize(18); doc.text("UNIVERSIDAD DE ANTIOQUIA", 148.5, 35, { align: "center" });
-  doc.setFontSize(13); doc.text("EventUdeA · Certificado local de prueba", 148.5, 47, { align: "center" });
-  doc.setFontSize(28); doc.text("Certificado de participación", 148.5, 73, { align: "center" });
-  doc.setTextColor(23, 33, 28); doc.setFontSize(16); doc.text("Se certifica que", 148.5, 94, { align: "center" });
-  doc.setFontSize(23); doc.text(doc.splitTextToSize(user.name, 240), 148.5, 110, { align: "center" });
-  doc.setFontSize(15); doc.text(doc.splitTextToSize(`participó en ${event.name}`, 245), 148.5, 130, { align: "center" });
-  doc.setFontSize(12); doc.text(`${event.date} · ${event.venue} · Asistencia: ${registration.attendancePercent}%`, 148.5, 154, { align: "center" });
-  doc.setFontSize(10); doc.text(`Identificador: ${registration.id}`, 148.5, 177, { align: "center" });
-  doc.text("Documento de demostración. Sin firma ni validez institucional.", 148.5, 189, { align: "center" });
+  const title = String(certificate.template_name);
+  const description = String(certificate.template_description ?? "");
+  const issuedAt = new Date(certificate.issued_at).toLocaleDateString("es-CO", {
+    year: "numeric", month: "long", day: "numeric",
+  });
+
+  doc.setDrawColor(22, 82, 56);
+  doc.setLineWidth(1);
+  doc.rect(10, 10, 277, 190);
+  doc.setTextColor(22, 82, 56);
+  doc.setFontSize(18);
+  doc.text("UNIVERSIDAD DE ANTIOQUIA", 148.5, 32, { align: "center" });
+  doc.setFontSize(12);
+  doc.text("EventUdeA · Certificado digital", 148.5, 43, { align: "center" });
+  doc.setFontSize(25);
+  doc.text(doc.splitTextToSize(title, 245), 148.5, 69, { align: "center" });
+  doc.setTextColor(23, 33, 28);
+  doc.setFontSize(15);
+  doc.text("Se certifica que", 148.5, 94, { align: "center" });
+  doc.setFontSize(23);
+  doc.text(doc.splitTextToSize(user.name, 240), 148.5, 111, { align: "center" });
+  doc.setFontSize(14);
+  doc.text(doc.splitTextToSize(`participó en el evento “${event.name}”`, 245), 148.5, 130, { align: "center" });
+  if (description) {
+    doc.setFontSize(10);
+    doc.text(doc.splitTextToSize(description, 235), 148.5, 143, { align: "center" });
+  }
+  doc.setFontSize(11);
+  doc.text(`${event.date} · ${event.venue} · Asistencia: ${registration.attendancePercent}%`, 148.5, 160, { align: "center" });
+  doc.setFontSize(9);
+  doc.text(`Código de verificación: ${certificate.verification_code}`, 148.5, 177, { align: "center" });
+  doc.text(`Fecha de emisión: ${issuedAt} · Documento generado por EventUdeA`, 148.5, 187, { align: "center" });
   doc.save(`EventUdeA-certificado-${event.id}.pdf`);
 }
