@@ -98,9 +98,9 @@ begin
   return query
   select v_certificate.id, v_certificate.registration_id,
          v_certificate.template_id, v_certificate.verification_code,
-         v_certificate.issued_at, v_template.name, v_template.description
-  from public.certificate_templates v_template
-  where v_template.id = v_certificate.template_id;
+         v_certificate.issued_at, ct.name, ct.description
+  from public.certificate_templates ct
+  where ct.id = v_certificate.template_id;
 end;
 $$;
 
