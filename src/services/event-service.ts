@@ -51,7 +51,7 @@ export function execute(db: Database, actorId: string, command: Command): Databa
       ensure(parsed.success, parsed.error?.issues[0]?.message ?? "Datos del evento inválidos.");
       const input = parsed.data;
       ensure(eventStartsAt(input.date, input.time) > Date.now(), "Selecciona una fecha y hora futuras.");
-      ensure(!command.submit || eventStartsAt(input.date, input.time) - Date.now() >= 2 * 60 * 60 * 1000, "Debes enviar el evento con al menos 2 horas de anticipación. Ajusta la fecha o la hora para continuar.");
+      ensure(!command.submit || eventStartsAt(input.date, input.time) - Date.now() >= 30 * 60 * 1000, "Debes enviar el evento con al menos 30 minutos de anticipación. Ajusta la fecha o la hora para continuar.");
       ensure(next.categories.includes(input.category), "La categoría no está disponible.");
       const place = next.venues.find(v => v.name === input.venue);
       ensure(place && input.capacity <= place.capacity, "La capacidad supera el aforo del espacio.");
