@@ -29,7 +29,7 @@ export interface Database {
   events: ManagedEvent[];
   registrations: Enrollment[];
   categories: string[];
-  categoryDescriptions: Record<string, string>;
+  categoryDescriptions?: Record<string, string>;
   venues: Place[];
   templates: { id: number; name: string; description: string; active: boolean }[];
 }
@@ -43,6 +43,6 @@ export type Command =
   | { type: "review"; id: number; approve: boolean; observations: string }
   | { type: "attendance"; code: string; percent: number }
   | { type: "user"; id: string; role: Role; active: boolean }
-  | { type: "category"; original?: string; name: string; description: string; remove?: boolean }
+  | { type: "category"; original?: string; name: string; description?: string; remove?: boolean }
   | { type: "venue"; original?: string; input: Place; remove?: boolean }
   | { type: "template"; id?: number; name: string; description: string; active: boolean; remove?: boolean };
