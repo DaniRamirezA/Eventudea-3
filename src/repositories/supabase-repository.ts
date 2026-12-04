@@ -56,6 +56,7 @@ export class SupabaseRepository {
     return {
       version:1, users, events:mappedEvents, registrations,
       categories:(categories ?? []).map((c:Row)=>c.name),
+      categoryDescriptions:Object.fromEntries((categories ?? []).map((c:Row)=>[c.name,c.description ?? ""])),
       venues:(venues ?? []).map((v:Row)=>({id:v.id,name:v.name,campus:v.campus,capacity:Number(v.capacity)})),
       templates:mappedTemplates,
     };
@@ -85,8 +86,8 @@ export class SupabaseRepository {
       case "deleteEvent": await authRequest(`/rest/v1/events?id=eq.${command.id}`,{method:"DELETE"}); break;
       case "category": {
         if(command.remove) await authRequest(`/rest/v1/categories?name=eq.${q(command.original ?? command.name)}`,{method:"DELETE"});
-        else if(command.original) await authRequest(`/rest/v1/categories?name=eq.${q(command.original)}`,{method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify({name:command.name})});
-        else await post("categories",{name:command.name,description:""});
+        else if(command.original) await authRequest(`/rest/v1/categories?name=eq.${q(command.original)}`,{method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify({name:command.name,description:command.description ?? ""})});
+        else await post("categories",{name:command.name,description:command.description ?? ""});
         break;
       }
       case "venue": {
