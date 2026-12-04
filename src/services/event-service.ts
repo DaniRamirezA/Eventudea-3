@@ -106,13 +106,21 @@ export function execute(db: Database, actorId: string, command: Command): Databa
       const name = command.name.trim();
       ensure(name.length >= 3, "El nombre debe tener al menos 3 caracteres.");
       ensure(!next.categories.some(c => c.toLowerCase() === name.toLowerCase() && c !== command.original), "Esta categoría ya existe.");
+      const descriptions = { ...(next.categoryDescriptions ?? {}) };
       if (command.remove) {
         ensure(!next.events.some(e => e.category === command.original), "La categoría está asociada a eventos.");
         next.categories = next.categories.filter(c => c !== command.original);
+        delete descriptions[command.original ?? ""];
       } else if (command.original) {
         next.categories = next.categories.map(c => c === command.original ? name : c);
         next.events.forEach(e => { if (e.category === command.original) e.category = name; });
-      } else next.categories.push(name);
+        if (command.original !== name) delete descriptions[command.original];
+        descriptions[name] = command.description?.trim() ?? descriptions[command.original] ?? "";
+      } else {
+        next.categories.push(name);
+        descriptions[name] = command.description?.trim() ?? "";
+      }
+      next.categoryDescriptions = descriptions;
       break;
     }
     case "venue": {
