@@ -104,4 +104,4 @@ begin
 end;
 $$;
 
-grant execute on function public.issue_certificate(uuid) to authenticated;
+revoke all on function public.issue_certificate(uuid) from public, anon;\ngrant execute on function public.issue_certificate(uuid) to authenticated;
