@@ -23,13 +23,13 @@ export function CatalogPage({ type }: { type: CatalogType }) {
   const [edit, setEdit] = useState<Edit | null>(null);
   const [removing, setRemoving] = useState(false);
   const singular = type === "categories" ? "categoría" : type === "venues" ? "espacio" : "plantilla";
-  const rows: Edit[] = type === "categories" ? db!.categories.map(name => ({ original: name, name, campus: "", capacity: 1, description: `${db!.events.filter(e => e.category === name).length} eventos asociados`, active: true }))
+  const rows: Edit[] = type === "categories" ? db!.categories.map(name => ({ original: name, name, campus: "", capacity: 1, description: db!.categoryDescriptions?.[name] ?? "", active: true }))
     : type === "venues" ? db!.venues.map(v => ({ original: v.id, ...v, description: `${v.campus} · Capacidad: ${v.capacity} personas`, active: true }))
     : db!.templates.map(t => ({ ...t, original: String(t.id), campus: "", capacity: 1 }));
   const submit = (remove = false) => {
     if (!edit) return;
     let ok = false;
-    if (type === "categories") ok = run({ type: "category", original: edit.original, name: edit.name, remove });
+    if (type === "categories") ok = run({ type: "category", original: edit.original, name: edit.name, description: edit.description, remove });
     if (type === "venues") ok = run({ type: "venue", original: edit.original, input: { id: edit.original ?? "", name: edit.name, campus: edit.campus, capacity: edit.capacity } satisfies Place, remove });
     if (type === "templates") ok = run({ type: "template", id: edit.id, name: edit.name, description: edit.description, active: edit.active, remove });
     if (ok) { setEdit(null); setRemoving(false); }
@@ -39,6 +39,7 @@ export function CatalogPage({ type }: { type: CatalogType }) {
     <Card className="catalog"><div className="catalog-head flex-wrap gap-3"><span>{filtered.length} registros</span><Input aria-label="Buscar en el catálogo" placeholder="Buscar..." value={query} onChange={e => setQuery(e.target.value)} /></div>{filtered.map(item => <div className="catalog-row" key={item.original}><div className="catalog-icon"><Tag /></div><div><strong>{item.name}</strong><span>{item.description}</span></div><Badge tone={item.active ? "green" : "neutral"}>{item.active ? "Activo" : "Inactivo"}</Badge><Button variant="ghost" aria-label={`Configurar ${item.name}`} onClick={() => { setEdit({ ...item }); setRemoving(false); }}><Settings2 size={18} /></Button></div>)}{!filtered.length && <EmptyState title="Sin registros" text="Crea un registro o cambia la búsqueda." />}</Card>
     {edit && <Modal title={removing ? `Eliminar ${singular}` : `${edit.original ? "Editar" : "Crear"} ${singular}`} onClose={() => { setEdit(null); setRemoving(false); }}><form className="review-content" onSubmit={e => { e.preventDefault(); submit(removing); }}>
       {removing ? <p>¿Eliminar “{edit.name}”? Esta acción no se puede deshacer. No se eliminarán categorías ni espacios asociados a eventos.</p> : <><Input autoFocus required minLength={3} label="Nombre *" value={edit.name} onChange={e => setEdit({ ...edit, name: e.target.value })} />
+        {type === "categories" && <Textarea label="Descripción" rows={3} value={edit.description} onChange={e => setEdit({ ...edit, description: e.target.value })} />}
         {type === "venues" && <><Input label="Sede *" required minLength={3} value={edit.campus} onChange={e => setEdit({ ...edit, campus: e.target.value })} /><Input label="Capacidad del espacio *" required type="number" min={1} step={1} value={edit.capacity} onChange={e => setEdit({ ...edit, capacity: Number(e.target.value) })} /></>}
         {type === "templates" && <><Textarea label="Descripción" rows={3} value={edit.description} onChange={e => setEdit({ ...edit, description: e.target.value })} /><Select label="Estado" value={String(edit.active)} onChange={e => setEdit({ ...edit, active: e.target.value === "true" })}><option value="true">Activo</option><option value="false">Inactivo</option></Select></>}
       </>}
